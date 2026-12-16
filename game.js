@@ -8,7 +8,153 @@ const STORAGE_KEYS = {
   SELECTED_CHAR: 'ccr_prog_char_v1',
   PLAYER_NAME: 'ccr_prog_playername_v1'
 };
+const BGM_TRACKS = [
+  'music/ไปต่อไหวไปต่อไหม.mp3',
+  'music/ไอติม.mp3',
+  'music/ไม่ได้เลวขนาดนั้น.mp3'
+];
 
+const BGM_STORAGE_KEYS = {
+  MUTED: 'ccr_prog_bgm_muted_v1',
+  VOLUME: 'ccr_prog_bgm_volume_v1'
+};
+
+let bgmAudio = null;
+let bgmPausedForQuiz = false;
+let lastTrackIndex = -1;
+let currentTrackPath = '';
+let isBgmMuted = localStorage.getItem(BGM_STORAGE_KEYS.MUTED) === 'true';
+let bgmVolume = Math.min(1, Math.max(0, Number(localStorage.getItem(BGM_STORAGE_KEYS.VOLUME) ?? 0.3)));
+
+function getTrackTitle(trackPath) {
+  if (!trackPath) return 'ไม่มีเพลง';
+  const fileName = trackPath.split('/').pop() || trackPath;
+  return decodeURIComponent(fileName).replace(/\.mp3$/i, '');
+}
+
+function updateBgmUI() {
+  const titleEl = document.getElementById('bgm-track-name');
+  const toggleBtn = document.getElementById('btn-bgm-toggle');
+  const volInput = document.getElementById('bgm-volume');
+
+  if (titleEl) {
+    titleEl.textContent = isBgmMuted
+      ? `🔇 ปิดเสียง (${getTrackTitle(currentTrackPath)})`
+      : `🎵 ${getTrackTitle(currentTrackPath)}`;
+  }
+  if (toggleBtn) {
+    toggleBtn.textContent = isBgmMuted ? '🔇 เปิดเพลง' : '🔊 ปิดเพลง';
+    toggleBtn.setAttribute('aria-pressed', String(isBgmMuted));
+  }
+  if (volInput && document.activeElement !== volInput) {
+    volInput.value = bgmVolume;
+  }
+}
+
+function ensureBgmAudio() {
+  if (!bgmAudio) {
+    bgmAudio = new Audio();
+    bgmAudio.volume = isBgmMuted ? 0 : bgmVolume;
+    bgmAudio.addEventListener('ended', () => {
+      if (!bgmPausedForQuiz) {
+        playRandomBgm(false); // เล่นจบเพลงแล้วสุ่มเพลงถัดไปอัตโนมัติ
+      }
+    });
+  }
+}
+
+function pickRandomTrackIndex() {
+  if (BGM_TRACKS.length === 0) return -1;
+  if (BGM_TRACKS.length === 1) return 0;
+
+  let idx = Math.floor(Math.random() * BGM_TRACKS.length);
+  if (idx === lastTrackIndex) {
+    idx = (idx + 1) % BGM_TRACKS.length;
+  }
+  lastTrackIndex = idx;
+  return idx;
+}
+
+function playRandomBgm(notify = false) {
+  const idx = pickRandomTrackIndex();
+  if (idx === -1) return;
+
+  ensureBgmAudio();
+  currentTrackPath = BGM_TRACKS[idx];
+  bgmAudio.src = currentTrackPath;
+  bgmAudio.volume = isBgmMuted ? 0 : bgmVolume;
+  updateBgmUI();
+
+  if (notify && typeof showToast === 'function') {
+    showToast(`🎵 กำลังเล่น: ${getTrackTitle(currentTrackPath)}`);
+  }
+
+  bgmAudio.play().catch(() => {
+    // รอการโต้ตอบของผู้เล่นตามนโยบาย Autoplay ของเบราว์เซอร์
+  });
+}
+
+// เรียกตอนกดเริ่มเกม หรือเริ่มเล่นรอบใหม่
+function startBgmIfNeeded() {
+  ensureBgmAudio();
+  if (!bgmAudio.src) {
+    playRandomBgm(true);
+  } else if (bgmAudio.paused && !bgmPausedForQuiz) {
+    bgmAudio.play().catch(() => {});
+    updateBgmUI();
+  }
+}
+
+// เรียกตอน "เปิดหน้าต่างข้อสอบ"
+function pauseBgmForQuiz() {
+  if (bgmAudio && !bgmAudio.paused) {
+    bgmAudio.pause();
+    bgmPausedForQuiz = true;
+  }
+}
+
+// เรียกตอน "ปิดหน้าต่างข้อสอบ / ตอบเสร็จ"
+function resumeBgmAfterQuiz() {
+  if (bgmAudio && bgmPausedForQuiz) {
+    bgmAudio.play().catch(() => {});
+  }
+  bgmPausedForQuiz = false;
+  updateBgmUI();
+}
+
+// สลับเปิด/ปิดเสียงเพลงพื้นหลัง
+function toggleBgmMute() {
+  isBgmMuted = !isBgmMuted;
+  localStorage.setItem(BGM_STORAGE_KEYS.MUTED, String(isBgmMuted));
+  ensureBgmAudio();
+  bgmAudio.volume = isBgmMuted ? 0 : bgmVolume;
+
+  if (!isBgmMuted && !bgmAudio.src) {
+    playRandomBgm(false);
+  } else if (!isBgmMuted && bgmAudio.paused && !bgmPausedForQuiz && gameState?.status === 'PLAYING') {
+    bgmAudio.play().catch(() => {});
+  }
+
+  updateBgmUI();
+  if (typeof showToast === 'function') {
+    showToast(isBgmMuted ? '🔇 ปิดเสียงเพลงพื้นหลังแล้ว' : '🔊 เปิดเสียงเพลงพื้นหลังแล้ว');
+  }
+}
+
+// กดข้ามไปสุ่มเพลงถัดไป
+function skipBgmTrack() {
+  playRandomBgm(true);
+}
+
+// ปรับระดับความดัง (0.0 - 1.0)
+function setBgmVolume(newVol) {
+  bgmVolume = Math.min(1, Math.max(0, Number(newVol)));
+  localStorage.setItem(BGM_STORAGE_KEYS.VOLUME, String(bgmVolume));
+  if (bgmAudio) {
+    bgmAudio.volume = isBgmMuted ? 0 : bgmVolume;
+  }
+  updateBgmUI();
+}
 const CHARACTERS = [
   {
     id: 'byte',
@@ -166,7 +312,7 @@ const gameState = {
 function initThree() {
   const container = document.getElementById('game-container');
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x060918);
+  scene.background = new THREE.Color(0x121836);
   scene.fog = new THREE.FogExp2(0x060918, 0.013);
 
   camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 160);
@@ -183,7 +329,7 @@ function initThree() {
   clock = new THREE.Clock();
 
   // Lights
-  const ambientLight = new THREE.AmbientLight(0x6b8cff, 0.75);
+  const ambientLight = new THREE.AmbientLight(0x8ea8ff, 1.05);
   scene.add(ambientLight);
 
   const dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
@@ -203,7 +349,11 @@ function initThree() {
   const cyanPoint = new THREE.PointLight(0x00f0ff, 1.2, 30);
   cyanPoint.position.set(0, 4, -5);
   scene.add(cyanPoint);
-
+  
+  const pinkPoint = new THREE.PointLight(0xff2a85, 1.1, 30);
+  pinkPoint.position.set(0, 5, -18);
+  scene.add(pinkPoint);
+  
   buildEnvironment();
   buildPlayerModel();
 
@@ -225,7 +375,15 @@ function buildEnvironment() {
   const borderMat = new THREE.MeshBasicMaterial({ color: 0xff2a85 });
 
   for (let i = 0; i < NUM_SEGMENTS; i++) {
+    
     const segGroup = new THREE.Group();
+    // เพิ่มคานซุ้มประตูเรืองแสงเหนือถนนทุกๆ 2 ช่วง
+    if (i % 2 === 0) {
+      const archMat = new THREE.MeshBasicMaterial({ color: i % 4 === 0 ? 0x00f0ff : 0xff2a85 });
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH + 0.8, 0.22, 0.35), archMat);
+      topBar.position.set(0, 5.2, 0);
+      segGroup.add(topBar);
+    }
     const roadMesh = new THREE.Mesh(roadGeo, roadMat);
     roadMesh.receiveShadow = true;
     roadMesh.position.y = -0.25;
@@ -302,7 +460,30 @@ function buildPlayerModel() {
   // Backpack jet
   const pack = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.75, 0.35), accentMat);
   pack.position.set(0, 1.3, 0.48);
-  playerGroup.add(pack);
+  // เพิ่มหางการ์ตูนด้านหลังตัวละคร
+  const tailMat = new THREE.MeshStandardMaterial({
+    color: charData.accent,
+    roughness: 0.35,
+    metalness: 0.3
+  });
+  const tailMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.75, 10), tailMat);
+  tailMesh.position.set(0, 1.05, 0.72);
+  tailMesh.rotation.x = 0.65;
+  tailMesh.castShadow = true;
+  playerGroup.add(tailMesh);
+
+  // เพิ่มปีกการ์ตูน 2 ข้างด้านหลัง
+  const wingGeo = new THREE.BoxGeometry(0.55, 0.24, 0.08);
+  const wingL = new THREE.Mesh(wingGeo, accentMat);
+  wingL.position.set(-0.62, 1.52, 0.45);
+  wingL.rotation.set(0.15, -0.35, 0.28);
+  wingL.castShadow = true;
+
+  const wingR = new THREE.Mesh(wingGeo, accentMat);
+  wingR.position.set(0.62, 1.52, 0.45);
+  wingR.rotation.set(0.15, 0.35, -0.28);
+  wingR.castShadow = true;
+  playerGroup.add(wingL, wingR);
 
   // Cute Robot Head
   headMesh = new THREE.Group();
@@ -311,7 +492,16 @@ function buildPlayerModel() {
   const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.8, 0.85), bodyMat);
   headBox.castShadow = true;
   headMesh.add(headBox);
+  // เพิ่มหูการ์ตูน 2 ข้างบนหัว
+  const earGeo = new THREE.ConeGeometry(0.18, 0.36, 12);
+  const earL = new THREE.Mesh(earGeo, accentMat);
+  earL.position.set(-0.32, 0.52, 0);
+  earL.rotation.z = 0.22;
 
+  const earR = new THREE.Mesh(earGeo, accentMat);
+  earR.position.set(0.32, 0.52, 0);
+  earR.rotation.z = -0.22;
+  headMesh.add(earL, earR);
   // Visor Screen
   const visor = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.36, 0.1), new THREE.MeshBasicMaterial({ color: 0x070b19 }));
   visor.position.set(0, 0.02, -0.41);
@@ -553,6 +743,7 @@ function spawnParticles(pos, colorHex, count = 14) {
 // ==================== GAMEPLAY LOOP & PHYSICS ====================
 function startGame() {
   AudioFX.init();
+  startBgmIfNeeded();
   const nameInput = document.getElementById('player-name-input').value.trim();
   if (nameInput) {
     localStorage.setItem(STORAGE_KEYS.PLAYER_NAME, nameInput);
@@ -870,8 +1061,9 @@ function pickRandomQuestion() {
   return chosen;
 }
 
-function triggerQuizModal() {
+  function triggerQuizModal() {
   gameState.status = 'QUIZ';
+  pauseBgmForQuiz();
   const q = pickRandomQuestion();
   const modal = document.getElementById('screen-quiz');
   modal.classList.remove('hidden');
@@ -969,6 +1161,7 @@ function resumeFromQuiz() {
       entities.splice(i, 1);
     }
   }
+  resumeBgmAfterQuiz();
   gameState.status = 'PLAYING';
 }
 
