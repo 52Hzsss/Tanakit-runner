@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CYBER CODE RUNNER 3D — วิชา Programming</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=JetBrains+Mono:wght@500;700&family=Prompt:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <!-- Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="game-container"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container"></div>
+
+  <!-- ==================== HUD (IN-GAME) ==================== -->
+  <div id="hud" class="screen hidden">
+    <div class="hud-top">
+      <div class="hud-stats">
+        <div class="stat-pill score-pill">
+          <span class="stat-label">SCORE</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill coin-pill">
+          <span class="stat-label">BITS</span>
+          <span id="hud-coins" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill dist-pill">
+          <span class="stat-label">DIST</span>
+          <span id="hud-dist" class="stat-value">0m</span>
+        </div>
+        <div class="stat-pill lvl-pill">
+          <span class="stat-label">LVL</span>
+          <span id="hud-level" class="stat-value">1</span>
+        </div>
+        <div class="stat-pill know-pill">
+          <span class="stat-label">QUIZ</span>
+          <span id="hud-knowledge" class="stat-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div id="active-powerups" class="powerup-bars"></div>
+        <button id="btn-pause" class="icon-btn" title="Pause (Esc / P)">⏸</button>
+      </div>
+    </div>
+
+    <!-- Mobile / Touch On-Screen Controls -->
+    <div class="touch-controls">
+      <button id="ctrl-left" class="touch-btn" aria-label="Left">◀</button>
+      <button id="ctrl-jump" class="touch-btn jump-btn" aria-label="Jump">▲ JUMP</button>
+      <button id="ctrl-right" class="touch-btn" aria-label="Right">▶</button>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN MENU ==================== -->
+  <div id="screen-menu" class="screen overlay-screen active">
+    <div class="menu-card glass-panel">
+      <div class="badge-subject">3D EDUCATIONAL ENDLESS RUNNER • วิชา PROGRAMMING</div>
+      <h1 class="game-title">CYBER <span>CODE</span> RUNNER</h1>
+      <p class="game-subtitle">วิ่งฝ่าโลกไซเบอร์ เก็บ Data Bits และพิชิตโจทย์เขียนโปรแกรม!</p>
+
+      <div class="high-score-banner">
+        <span>🏆 HIGH SCORE: <strong id="menu-highscore">0</strong></span>
+        <span>🧠 TOTAL QUIZ SOLVED: <strong id="menu-quiz-solved">0</strong></span>
+      </div>
+
+      <div class="player-input-row">
+        <label for="player-name-input">ชื่อผู้เล่น (Player Name):</label>
+        <input type="text" id="player-name-input" maxlength="16" placeholder="Coder_01" />
+      </div>
+
+      <div class="menu-buttons">
+        <button id="btn-start" class="btn btn-primary btn-lg">▶ START GAME</button>
+        <div class="menu-grid-2">
+          <button id="btn-characters" class="btn btn-secondary">🤖 SELECT BOT</button>
+          <button id="btn-howto" class="btn btn-secondary">📖 HOW TO PLAY</button>
+          <button id="btn-leaderboard" class="btn btn-secondary">🏆 LEADERBOARD</button>
+          <button id="btn-achievements" class="btn btn-secondary">🎖️ ACHIEVEMENTS</button>
+        </div>
+        <button id="btn-teacher" class="btn btn-accent">👩‍🏫 TEACHER MODE (คลังข้อสอบ 80+ ข้อ)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SELECT CHARACTER ==================== -->
+  <div id="screen-characters" class="screen overlay-screen hidden">
+    <div class="modal-card glass-panel">
+      <div class="modal-header">
+        <h2>🤖 SELECT CHARACTER</h2>
+        <button class="btn-close" data-close="screen-characters">✕</button>
+      </div>
+      <p class="modal-desc">เลือกหุ่นยนต์โปรแกรมเมอร์คู่ใจ (โบนัสพิเศษระหว่างวิ่ง!)</p>
+      <div id="character-grid" class="character-grid"></div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close="screen-characters">ยืนยันตัวละคร</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== HOW TO PLAY ==================== -->
+  <div id="screen-howto" class="screen overlay-screen hidden">
+    <div class="modal-card glass-panel">
+      <div class="modal-header">
+        <h2>📖 HOW TO PLAY</h2>
+        <button class="btn-close" data-close="screen-howto">✕</button>
+      </div>
+      <div class="howto-grid">
+        <div class="howto-box">
+          <h3>🎮 การควบคุม (Controls)</h3>
+          <ul>
+            <li><strong>คอมพิวเตอร์:</strong> ลูกศร <code>⬅️</code> / <code>➡️</code> (หรือ <code>A</code>/<code>D</code>) เปลี่ยนเลน, <code>Spacebar</code> / <code>⬆️</code> กระโดด</li>
+            <li><strong>มือถือ / แท็บเล็ต:</strong> ปัดหน้าจอ (Swipe) ซ้าย / ขวา / ขึ้น หรือกดปุ่มบนหน้าจอ</li>
+          </ul>
+        </div>
+        <div class="howto-box">
+          <h3>⚡ ไอเทมและสิ่งกีดขวาง</h3>
+          <ul>
+            <li><span class="tag-gold">● Data Bit (เหรียญ):</span> +25 คะแนน และสะสมเหรียญ</li>
+            <li><span class="tag-cyan">❓ Quiz Node (กล่องคำถาม):</span> เข้าสู่โหมดตอบคำถาม Programming!</li>
+            <li><span class="tag-purple">🛡️ Firewall Shield:</span> ป้องกันการชนสิ่งกีดขวาง 1 ครั้ง</li>
+            <li><span class="tag-green">🧲 Code Magnet:</span> ดูดเหรียญทุกเลนอัตโนมัติ 8 วินาที</li>
+            <li><span class="tag-red">⛔ Bug / Syntax Error:</span> หลบซ้าย-ขวา หรือกระโดดข้าม!</li>
+          </ul>
+        </div>
+        <div class="howto-box full-width">
+          <h3>🧠 ระบบการเรียนรู้ (Learning System)</h3>
+          <p>เมื่อเก็บ <strong>Quiz Node</strong> หรือวิ่งครบระยะทาง ระบบจะสุ่มคำถามวิชา <strong>Programming</strong> ตามระดับความยาก (ง่าย / ปานกลาง / ยาก) ตอบถูกภายในเวลาที่กำหนดรับโบนัสคะแนน <strong>+500 ถึง +1,500</strong> และเพิ่มค่า Knowledge Score!</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close="screen-howto">เข้าใจแล้ว ลุยเลย!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== QUIZ MODAL (IN-GAME) ==================== -->
+  <div id="screen-quiz" class="screen overlay-screen hidden">
+    <div class="quiz-card glass-panel">
+      <div class="quiz-top-bar">
+        <span id="quiz-diff-badge" class="diff-badge easy">EASY</span>
+        <span id="quiz-cat-badge" class="cat-badge">Variables & Types</span>
+        <div class="quiz-timer-wrap">
+          <span>⏱️</span>
+          <span id="quiz-timer-text">15</span>s
+        </div>
+      </div>
+      <div class="timer-progress-bg">
+        <div id="quiz-timer-bar" class="timer-progress-fill"></div>
+      </div>
+
+      <h3 id="quiz-question-text" class="quiz-question">คำถามจะปรากฏที่นี่...</h3>
+      <div id="quiz-options" class="quiz-options"></div>
+
+      <div id="quiz-feedback" class="quiz-feedback hidden">
+        <div id="quiz-feedback-title" class="feedback-title"></div>
+        <p id="quiz-feedback-exp" class="feedback-exp"></p>
+        <button id="btn-quiz-continue" class="btn btn-primary">วิ่งต่อ (CONTINUE) ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PAUSE SCREEN ==================== -->
+  <div id="screen-pause" class="screen overlay-screen hidden">
+    <div class="modal-card small-card glass-panel">
+      <h2>⏸ GAME PAUSED</h2>
+      <p>พักเบรกตรวจสอบโค้ดสักครู่...</p>
+      <div class="menu-buttons">
+        <button id="btn-resume" class="btn btn-primary">▶ RESUME</button>
+        <button id="btn-restart-pause" class="btn btn-secondary">🔄 RESTART</button>
+        <button id="btn-quit-menu" class="btn btn-danger">🏠 MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GAME OVER SCREEN ==================== -->
+  <div id="screen-gameover" class="screen overlay-screen hidden">
+    <div class="modal-card glass-panel">
+      <div class="gameover-header">
+        <span class="crash-icon">💥</span>
+        <h2>SYSTEM CRASHED!</h2>
+        <p id="gameover-reason">ชนเข้ากับ Runtime Bug!</p>
+      </div>
+
+      <div class="summary-grid">
+        <div class="sum-box">
+          <span>FINAL SCORE</span>
+          <strong id="go-score">0</strong>
+        </div>
+        <div class="sum-box">
+          <span>COINS (BITS)</span>
+          <strong id="go-coins">0</strong>
+        </div>
+        <div class="sum-box">
+          <span>DISTANCE</span>
+          <strong id="go-dist">0m</strong>
+        </div>
+        <div class="sum-box">
+          <span>LEVEL</span>
+          <strong id="go-level">1</strong>
+        </div>
+        <div class="sum-box">
+          <span>KNOWLEDGE SCORE</span>
+          <strong id="go-knowledge">0</strong>
+        </div>
+        <div class="sum-box highlight">
+          <span>HIGH SCORE</span>
+          <strong id="go-highscore">0</strong>
+        </div>
+      </div>
+
+      <div id="new-achievements-box" class="new-ach-box hidden"></div>
+
+      <div class="menu-buttons">
+        <button id="btn-play-again" class="btn btn-primary btn-lg">🔄 PLAY AGAIN</button>
+        <div class="menu-grid-2">
+          <button id="btn-go-leaderboard" class="btn btn-secondary">🏆 LEADERBOARD</button>
+          <button id="btn-go-menu" class="btn btn-secondary">🏠 MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LEADERBOARD & ACHIEVEMENTS ==================== -->
+  <div id="screen-leaderboard" class="screen overlay-screen hidden">
+    <div class="modal-card glass-panel">
+      <div class="modal-header">
+        <h2>🏆 HALL OF CODERS (LEADERBOARD)</h2>
+        <button class="btn-close" data-close="screen-leaderboard">✕</button>
+      </div>
+      <div class="table-wrap">
+        <table class="cyber-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>CODER</th>
+              <th>SCORE</th>
+              <th>QUIZ</th>
+              <th>DIST</th>
+              <th>DATE</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-tbody"></tbody>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-clear-lb" class="btn btn-danger btn-sm">ล้างสถิติ</button>
+        <button class="btn btn-primary" data-close="screen-leaderboard">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-achievements" class="screen overlay-screen hidden">
+    <div class="modal-card glass-panel">
+      <div class="modal-header">
+        <h2>🎖️ CODING ACHIEVEMENTS</h2>
+        <button class="btn-close" data-close="screen-achievements">✕</button>
+      </div>
+      <div id="achievements-list" class="achievements-grid"></div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close="screen-achievements">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TEACHER MODE ==================== -->
+  <div id="screen-teacher" class="screen overlay-screen hidden">
+    <div class="modal-card teacher-card glass-panel">
+      <div class="modal-header">
+        <h2>👩‍🏫 TEACHER MODE — จัดการคลังข้อสอบ Programming (<span id="teacher-q-count">80</span> ข้อ)</h2>
+        <button class="btn-close" data-close="screen-teacher">✕</button>
+      </div>
+
+      <div class="teacher-toolbar">
+        <input type="text" id="teacher-search" placeholder="🔍 ค้นหาคำถาม หรือหมวดหมู่..." />
+        <select id="teacher-filter-diff">
+          <option value="ALL">ทุกระดับความยาก</option>
+          <option value="easy">ง่าย (Easy)</option>
+          <option value="medium">ปานกลาง (Medium)</option>
+          <option value="hard">ยาก (Hard)</option>
+        </select>
+        <button id="btn-open-add-q" class="btn btn-primary btn-sm">+ เพิ่มคำถาม</button>
+        <button id="btn-export-q" class="btn btn-secondary btn-sm">⬇ Export JSON</button>
+        <label class="btn btn-secondary btn-sm file-label">
+          ⬆ Import JSON
+          <input type="file" id="input-import-q" accept=".json" hidden />
+        </label>
+        <button id="btn-reset-q" class="btn btn-danger btn-sm">↺ รีเซ็ต 80 ข้อเดิม</button>
+      </div>
+
+      <!-- Add / Edit Form -->
+      <form id="teacher-q-form" class="teacher-form hidden">
+        <h3 id="form-q-title">เพิ่มคำถามใหม่</h3>
+        <input type="hidden" id="edit-q-id" />
+        <div class="form-row-2">
+          <div>
+            <label>หมวดหมู่ (Category):</label>
+            <input type="text" id="q-category" required placeholder="เช่น Loops, Arrays, OOP, Python" />
+          </div>
+          <div>
+            <label>ระดับความยาก (Difficulty):</label>
+            <select id="q-difficulty">
+              <option value="easy">ง่าย (Easy)</option>
+              <option value="medium">ปานกลาง (Medium)</option>
+              <option value="hard">ยาก (Hard)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label>คำถาม (Question):</label>
+          <textarea id="q-text" rows="2" required placeholder="พิมพ์คำถามวิชา Programming..."></textarea>
+        </div>
+        <div class="form-row-2">
+          <div><label>ตัวเลือก 1 (A):</label><input type="text" id="q-opt-0" required /></div>
+          <div><label>ตัวเลือก 2 (B):</label><input type="text" id="q-opt-1" required /></div>
+          <div><label>ตัวเลือก 3 (C):</label><input type="text" id="q-opt-2" required /></div>
+          <div><label>ตัวเลือก 4 (D):</label><input type="text" id="q-opt-3" required /></div>
+        </div>
+        <div class="form-row-2">
+          <div>
+            <label>ข้อที่ถูกต้อง (Correct Answer):</label>
+            <select id="q-answer">
+              <option value="0">ตัวเลือก 1 (A)</option>
+              <option value="1">ตัวเลือก 2 (B)</option>
+              <option value="2">ตัวเลือก 3 (C)</option>
+              <option value="3">ตัวเลือก 4 (D)</option>
+            </select>
+          </div>
+          <div>
+            <label>คำอธิบายเฉลย (Explanation):</label>
+            <input type="text" id="q-explanation" required placeholder="อธิบายเหตุผลที่คำตอบนี้ถูกต้อง" />
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary btn-sm">💾 บันทึกคำถาม</button>
+          <button type="button" id="btn-cancel-q" class="btn btn-secondary btn-sm">ยกเลิก</button>
+        </div>
+      </form>
+
+      <!-- Question List -->
+      <div id="teacher-q-list" class="teacher-q-list"></div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="questions.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
